@@ -45,8 +45,11 @@
                     Notice the addition of the `<Key>` element.
                 -->
 
-                <!-- Product Key from http://technet.microsoft.com/en-us/library/jj612867.aspx -->
-                <ProductKey>NPPR9-FWDCX-D2C8J-H872K-2YT43
+                <!-- Public Windows 10 Enterprise 2019 LTSC KMS client setup key
+                     (not a licence): identifies the edition so the volume-license
+                     LTSC media installs unattended. No activation server needed;
+                     the box runs on the grace period. -->
+                <ProductKey>M7XTQ-FN8P6-TTKYV-9D4CC-J462D
                     <WillShowUI>Never</WillShowUI>
                 </ProductKey>
             </UserData>
@@ -58,12 +61,10 @@
                     </InstallTo>
                     <WillShowUI>OnError</WillShowUI>
                     <InstallToAvailablePartition>false</InstallToAvailablePartition>
-                    <InstallFrom>
-                        <MetaData wcm:action="add">
-                            <Key>/IMAGE/NAME</Key>
-                            <Value>Windows 10 Enterprise Evaluation</Value>
-                        </MetaData>
-                    </InstallFrom>
+                    <!-- No InstallFrom/IMAGE_NAME: the LTSC ISO carries a single
+                         image (Windows 10 Enterprise 2019 LTSC), so Setup installs
+                         it by default. Add an IMAGE/NAME MetaData block here only
+                         if you point this at a multi-edition ISO. -->
                 </OSImage>
             </ImageInstall>
         </component>
