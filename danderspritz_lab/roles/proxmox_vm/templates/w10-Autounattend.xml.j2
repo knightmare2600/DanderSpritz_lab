@@ -45,13 +45,13 @@
                     Notice the addition of the `<Key>` element.
                 -->
 
-                <!-- Public Windows 10 Enterprise 2019 LTSC KMS client setup key
-                     (not a licence): identifies the edition so the volume-license
-                     LTSC media installs unattended. No activation server needed;
-                     the box runs on the grace period. -->
-                <ProductKey>M7XTQ-FN8P6-TTKYV-9D4CC-J462D
-                    <WillShowUI>Never</WillShowUI>
-                </ProductKey>
+                <!-- No product key: the DanderSpritz box uses Windows 10
+                     Enterprise 2016 LTSB *Evaluation* media, which carries a
+                     single pre-keyed eval image and installs unattended without
+                     one. Do NOT add a KMS client key here: a key whose edition
+                     does not exactly match the "...Evaluation" image makes Setup
+                     halt. If a key-entry page ever appears (it will not on eval
+                     media), the LTSB-2016 client key is DCPHK-NFMTC-H88MJ-PFHPY-QJ4BJ. -->
             </UserData>
             <ImageInstall>
                 <OSImage>

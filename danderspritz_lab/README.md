@@ -34,8 +34,8 @@ once.
 2. **Pre-stage the ISOs** into the node's ISO storage (default `local`):
    - Windows Server 2008 R2 SP1 eval, Windows 7 Enterprise eval (RTM — SP1 is
      installed at first boot from the tools CD, see `group_vars/all.yml`), Win 10
-     Enterprise 2019 LTSC (1809 — it ships PowerShell 5.1, which `ansible-core`
-     requires; Win10 1507 is capped at 5.0 and can't be managed)
+     Enterprise 2016 LTSB (1607 Eval — the first Win10 with PowerShell 5.1, which
+     `ansible-core` requires; Win10 1507 is capped at 5.0 and can't be managed)
      Enterprise eval (filenames in `lab_vms` in `group_vars/all.yml` — the same
      ISOs the old `danderspritz_lab.json` referenced).
    - `virtio-win.iso` (latest stable from the Fedora virtio-win project).

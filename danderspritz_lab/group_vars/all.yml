@@ -248,13 +248,14 @@ lab_vms:
 
   - name: danderspritz
     vmid: 942
-    # Windows 10 Enterprise 2019 LTSC (1809, build 17763) x64, volume-license.
+    # Windows 10 Enterprise 2016 LTSB (1607, build 14393) x64, 90-day Evaluation.
     # Was 1507 (10240), but Win10 1507 is capped at PowerShell 5.0 and cannot get
     # 5.1 (no WMF 5.1 for Win10), so ansible-core (which needs 5.1) can't manage
-    # it. 1809 LTSC has PS 5.1 in-box. It's just the operator console for the
-    # Java/Python DanderSpritz+FuzzBunch tools, so the newer build is fine. VL
-    # media: the w10 answer file supplies the public LTSC-2019 KMS client key.
-    iso: "Windows.10.LTSC.1809.17763.720.x64-LTSC.X64.AUG2019.iso"
+    # it. 1607 is the first build with PS 5.1 in-box. It's only the operator
+    # console for the Java/Python DanderSpritz+FuzzBunch tools, so the newer build
+    # is fine, and LTSB keeps it as lean as 1507 (no Store/UWP). EVAL media is
+    # keyless: the w10 answer file carries NO product key (see note there).
+    iso: "14393.0.160715-1616.RS1_RELEASE_CLIENTENTERPRISE_S_EVAL_X64FRE_EN-US.ISO"
     iso_sha256: ""   # set to the sha256 of your staged ISO (on-node check is skipped off-node)
     answer_file: "10/Autounattend.xml"
     os_short: "w10"

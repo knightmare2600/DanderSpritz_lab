@@ -103,7 +103,7 @@ vendored in `tools/` and installed **at first logon** from each box's tools CD
 |------|-------------------|
 | DC (Server 2008 R2 SP1, x64) | `7601.17514.101119-1850_x64fre_server_eval_en-us-GRMSXEVAL_EN_DVD.iso` |
 | Target (Windows 7 Enterprise RTM, x64) | `7600.16385.090713-1255_x64fre_enterprise_en-us_EVAL_Eval_Enterprise-GRMCENXEVAL_EN_DVD.iso` — SP1 is **installed as the first bootstrap step** from the tools CD (`fetch_sp1: true`), because WMF 5.1 / PowerShell 5.1 need SP1: bootstrap-ps5.cmd does SP1 → reboot → .NET/WMF → reboot. |
-| DanderSpritz (Windows 10 Enterprise 2019 LTSC / 1809, x64, VL) | `Windows.10.LTSC.1809.17763.720.x64-LTSC.X64.AUG2019.iso` — 1809 LTSC (not 1507) because it ships PowerShell 5.1 (ansible-core needs 5.1; Win10 1507 is stuck at 5.0 with no WMF 5.1 available). VL media; the `w10` answer file supplies the public LTSC-2019 KMS client key for unattended install. |
+| DanderSpritz (Windows 10 Enterprise 2016 LTSB / 1607, x64, Eval) | `14393.0.160715-1616.RS1_RELEASE_CLIENTENTERPRISE_S_EVAL_X64FRE_EN-US.ISO` — 1607 LTSB (not 1507) because it is the first Win10 build with PowerShell 5.1 in-box (ansible-core needs 5.1; Win10 1507 is stuck at 5.0 with no WMF 5.1 available). EVAL media = keyless: the `w10` answer file carries no product key. |
 
 These are **not** vendored into the repo (licensing + size); stage them into
 Proxmox ISO storage as described in [`../proxmox.md`](../proxmox.md). Checksums
