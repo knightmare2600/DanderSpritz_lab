@@ -43,7 +43,9 @@ Try
 	#Create files and directories needed that are not in the repo
     echo $null >> C:\Users\vagrant\eqtools\windows\DSZOpsDisk-1.zip
 
-    mkdir C:\Users\vagrant\eqtools\windows\listeningposts
+    # -Force makes this idempotent: a bare mkdir throws "already exists" on a
+    # re-run, which the Catch below would turn into a fatal Exit 1.
+    New-Item -ItemType Directory -Force -Path C:\Users\vagrant\eqtools\windows\listeningposts | Out-Null
 }
 Catch 
 {
