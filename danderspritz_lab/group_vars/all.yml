@@ -228,7 +228,7 @@ lab_vms:
     answer_file: "7/Autounattend.xml"
     os_short: "w7"
     ostype: "win7"
-    memory: 2048
+    memory: 4096            # 4 GB — Win7 x64 is fine with it; speeds up SP1 servicing
     cores: 2
     disk_gb: 40
     ip: "{{ lab_target_ip }}"
