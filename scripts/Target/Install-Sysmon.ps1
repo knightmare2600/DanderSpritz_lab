@@ -1,25 +1,38 @@
-<#  
-    .SYNOPSIS  
-    Install Sysmon on the Windows 7 target with the SwiftOnSecurity Sysmon config
+<#
+  .SYNOPSIS
+  Install Sysmon on the Windows 7 target with the SwiftOnSecurity config.
 
+  .DESCRIPTION
+  Author: Francisco Donoso (@Francisckrs); reworked for the Proxmox/Ansible lab.
 
-    .DESCRIPTION  
-    Author: Francisco Donoso (@Francisckrs)
-
-    Install Sysmon on the Windows 7 target with the SwiftOnSecurity Sysmon config
-
-    .NOTES 
+  Uses the vendored Sysmon64.exe staged to C:\Windows\Temp (not the old choco
+  sysinternals suite path), and the staged config at
+  C:\lab\scripts\resources\sysmon\sysmonconfig-export.xml (the original
+  C:\vagrant\... path was the Vagrant layout and does not exist here). Idempotent:
+  reconfigures (-c) if Sysmon is already installed, else installs (-i).
 #>
 
-Write-Host 'Installing Sysmon with the SwiftOnSecurity config..'
+Set-StrictMode -Version Latest
 
-Try 
-{
-    # Set required registry keys to enable auto-logon to the Windows Domain
-    Start-Process -FilePath "C:\ProgramData\chocolatey\lib\sysinternals\tools\Sysmon64.exe" -ArgumentList "-accepteula", "-i", "C:\vagrant\scripts\resources\sysmon\sysmonconfig-export.xml" -Wait
+$sysmon = 'C:\Windows\Temp\Sysmon64.exe'
+$config = 'C:\lab\scripts\resources\sysmon\sysmonconfig-export.xml'
+
+if (-not (Test-Path $sysmon)) { throw "Sysmon64.exe is not staged at $sysmon." }
+if (-not (Test-Path $config)) { throw "Sysmon config not found at $config." }
+
+Write-Host 'Installing Sysmon with the SwiftOnSecurity config...'
+
+if (Get-Service -Name 'Sysmon64' -ErrorAction SilentlyContinue) {
+  & $sysmon -accepteula -c $config
+} else {
+  & $sysmon -accepteula -i $config
 }
-Catch 
-{
-    Write-Host "Failed to install sysmon"  
-    Exit 1
+$rc = $LASTEXITCODE
+
+if ($rc -ne 0) {
+  Write-Host "[!] Sysmon returned exit $rc. A build newer than Win7 supports can"
+  Write-Host "    fail here - vendor an older Win7-compatible Sysmon if so."
+  Exit $rc
 }
+Write-Host '[+] Sysmon installed/configured.'
+Exit 0

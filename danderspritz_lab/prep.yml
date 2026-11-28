@@ -32,7 +32,8 @@
            {'src': spice_guest_tools_file, 'url': spice_guest_tools_url, 'sha256': spice_guest_tools_sha256},
            {'src': vcredist_file, 'url': vcredist_url, 'sha256': vcredist_sha256} ]
          + (windows_bootstrap_tools | selectattr('zip_member', 'undefined') | list)
-         + target_kb_tools }}
+         + target_kb_tools
+         + sysinternals_tools }}
     # Assets delivered inside a .zip (download, then extract the one member).
     _prep_zips: "{{ windows_bootstrap_tools | selectattr('zip_member', 'defined') | list }}"
   tasks:

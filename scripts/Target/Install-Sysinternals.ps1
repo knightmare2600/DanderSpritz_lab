@@ -1,63 +1,40 @@
-﻿<#  
-	.SYNOPSIS  
-	Installs Sysinternals from the Internet via Chocolatey. 
+﻿<#
+  .SYNOPSIS
+  Place the vendored Sysinternals tools into the operator tools folder.
 
-	.DESCRIPTION  
-	Author: Dane Stuckey (@cryps1s)
-	Modified by: Francisco Donoso (@francisckrs)
-	License: MIT  
-
-	Performs a standard chocolatey installation of the most recent stable version of Sysinternals. 
-
-	.NOTES 
+  .DESCRIPTION
+  Author: Dane Stuckey (@cryps1s) / Francisco Donoso (@francisckrs); reworked for
+  the Proxmox/Ansible lab. Replaces the choco "sysinternals" suite: copies the
+  vendored Sysinternals tools (staged to C:\Windows\Temp) into the user's desktop
+  tools folder, accepts the Sysinternals EULA registry-wide so they launch
+  without the first-run prompt, and drops a shortcut to the folder.
 #>
 
 Set-StrictMode -Version Latest
 
-[String]$PackageName = "sysinternals"
-[Int]$RetryCounter = 0
-[Int]$RetryMax = 3 
-[Int]$SleepCounter = 30
+$dest = Join-Path $env:USERPROFILE 'Desktop\tools'
+New-Item -ItemType Directory -Path $dest -Force | Out-Null
 
-Try
-{
-	Do
-	{
-		# Try to Install Package
-		$Process = Start-Process -FilePath "choco.exe" -ArgumentList "install","$PackageName","--limit-output","--skip-virus","-y" -NoNewWindow -PassThru -Wait 
-		
-		# If not a successful exit code, retry
-		If ($Process.ExitCode -ne 0)
-		{
-			$RetryCounter += 1 
-			Write-Host "[!] Failed to install package $PackageName. Attempt $RetryCounter out of $RetryMax. Sleeping for $SleepCounter seconds before next retry."
-			Start-Sleep -Seconds $SleepCounter
-		}
-	} Until (($Process.ExitCode -eq 0) -or ($RetryCounter -eq $RetryMax))
+# Accept the Sysinternals EULA so the tools launch without the first-run dialog.
+$eula = 'HKCU:\Software\Sysinternals'
+New-Item -Path $eula -Force | Out-Null
+Set-ItemProperty -Path $eula -Name 'EulaAccepted' -Value 1
 
-	If (($Process.ExitCode -ne 0))
-	{
-		Write-Host "[!] Failed to install $PackageName after $RetryMax attempts. Throwing fatal error and exiting."
-		Write-Host $_.Exception | format-list -force
-		Exit 1
-	}
-}
-Catch
-{
-	Write-Host "[!] Error occurred attempting to install $PackageName. Exiting."
-	Write-Host $_.Exception | format-list -force
-	Exit 1
+# Copy whatever Sysinternals tools were staged to Temp.
+$copied = 0
+foreach ($t in @('procexp64.exe', 'Sysmon64.exe', 'Autologon64.exe')) {
+  $src = Join-Path 'C:\Windows\Temp' $t
+  if (Test-Path $src) { Copy-Item $src -Destination $dest -Force; $copied++ }
 }
 
-Try 
-{
-	#Create a shortcut into the tools folder on user's desktop
-	$WshShell = New-Object -comObject WScript.Shell
-	$Shortcut = $WshShell.CreateShortcut("$Home\Desktop\tools\Sysinternals.lnk")
-	$Shortcut.TargetPath = "C:\ProgramData\chocolatey\lib\sysinternals\tools"
-	$Shortcut.Save()
+Try {
+  $sh = New-Object -ComObject WScript.Shell
+  $lnk = $sh.CreateShortcut((Join-Path $dest 'Sysinternals.lnk'))
+  $lnk.TargetPath = $dest
+  $lnk.Save()
+} Catch {
+  Write-Host 'Could not create the Sysinternals shortcut. Not critical.'
 }
-Catch 
-{
-    Write-Host "Failed to create shortcut for $PackageName. Not critical..."  
-}
+
+Write-Host "[+] Staged $copied Sysinternals tool(s) into $dest"
+Exit 0

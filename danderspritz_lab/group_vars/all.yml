@@ -83,6 +83,25 @@ vcredist_file: "VC_redist.x64.exe"
 vcredist_url: "https://download.visualstudio.microsoft.com/download/pr/6f02464a-5e9b-486d-a506-c99a17db9a83/8995548DFFFCDE7C49987029C764355612BA6850EE09A7B6F0FDDC85BDC5C280/VC_redist.x64.exe"
 vcredist_sha256: "8995548dfffcde7c49987029c764355612ba6850ee09a7b6f0fddc85bdc5c280"
 
+# Sysinternals tools for the target, vendored in tools/ (replaces the choco
+# sysinternals + sysmon packages). live.sysinternals.com always serves the
+# LATEST, so these SHA-256s are of the copies vendored now; a later re-fetch of
+# a newer build will differ and prep.yml will flag the mismatch (update the pin).
+# Staged to the guest and used by Install-Sysinternals.ps1 / Install-Sysmon.ps1.
+# NOTE: very recent Sysmon / Process Explorer builds can require newer than Win7,
+# so these installs are best-effort in the target role — if one refuses on the
+# target, vendor an older Win7-compatible build here.
+sysinternals_tools:
+  - src: "Sysmon64.exe"
+    sha256: "83d31f2478dc6716cfdbf69e5c384bf043072b5f0d8d7b2eea365f709fda4352"
+    url: "https://live.sysinternals.com/Sysmon64.exe"
+  - src: "procexp64.exe"
+    sha256: "425c773cf1ae99f79616493cbd60c2b7fa9941ff5854ea0d71b2549d59703429"
+    url: "https://live.sysinternals.com/procexp64.exe"
+  - src: "Autologon64.exe"
+    sha256: "5d96bbc4e5b726d87c7cf547f5fe98f8f05434ec2130bd60cbf5671fd3a7381b"
+    url: "https://live.sysinternals.com/Autologon64.exe"
+
 # QEMU guest agent that actually runs on 2008 R2 / Win7 (the newest virtio-win
 # build does not). SPICE guest tools 0.141 bundles a compatible qemu-ga; it is
 # installed silently on the old guests as the agent, from their tools CD. The

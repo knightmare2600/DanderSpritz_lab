@@ -29,6 +29,11 @@ tools/spice-guest-tools-0.141.exe
 
 # VC++ 2015-2022 x64 redistributable for the target (vendored/fetched locally).
 tools/VC_redist.x64.exe
+
+# Sysinternals tools for the target (vendored from live.sysinternals.com).
+tools/Sysmon64.exe
+tools/procexp64.exe
+tools/Autologon64.exe
 # WMF ships as a .zip that prep.yml downloads to a tempdir; ignore any stray copy.
 tools/Win7AndW2K8R2-KB3191566-x64.zip
 

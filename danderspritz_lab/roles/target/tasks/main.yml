@@ -124,23 +124,30 @@
 # fail the same way. See target_kb_tools (group_vars/all.yml) + bootstrap-ps5.cmd.
 
 # --- Essential tooling -------------------------------------------------------
-# VC++ redist is now a vendored installer (not choco): stage it from the control
-# node's tools/ if present, so Install-vcredist2015.ps1 installs it offline;
-# otherwise that script downloads it. Sysinternals/Sysmon are still choco (they
-# install fine over WinRM — only Windows-Update packages did not).
-- name: "Target | is the VC++ redist vendored on the control node?"
+# VC++ redist and the Sysinternals tools are now vendored installers, not choco.
+# Stage whichever are present in the control node's tools/ onto the guest, so
+# their Install-*.ps1 use the local copy (offline); a script downloads if its
+# file was not staged.
+- name: "Target | which vendored tools are present on the control node?"
   ansible.builtin.stat:
-    path: "{{ tools_dir }}/{{ vcredist_file }}"
+    path: "{{ tools_dir }}/{{ item }}"
   delegate_to: localhost
-  register: _vcredist_local
+  register: _vendored_stat
+  loop: "{{ [vcredist_file] + (sysinternals_tools | map(attribute='src') | list) }}"
+  loop_control:
+    label: "{{ item }}"
 
-- name: "Target | stage the VC++ redist onto the guest (offline install)"
+- name: "Target | stage present vendored tools onto the guest"
   ansible.windows.win_copy:
-    src: "{{ tools_dir }}/{{ vcredist_file }}"
-    dest: 'C:\Windows\Temp\VC_redist.x64.exe'
-  when: _vcredist_local.stat.exists | default(false)
+    src: "{{ tools_dir }}/{{ item.item }}"
+    dest: 'C:\Windows\Temp\{{ item.item }}'
+  loop: "{{ _vendored_stat.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stat.exists
 
-- name: "Target | vcredist, Sysinternals, Sysmon, hostname, autologon"
+# Must succeed: VC++ runtime, the explorer tweak, hostname, autologon.
+- name: "Target | vcredist, hidden files, hostname, autologon"
   ansible.builtin.include_role:
     name: common_windows
     tasks_from: run_ps_scripts
@@ -148,10 +155,22 @@
     ps_scripts:
       - "Target\\Install-vcredist2015.ps1"
       - "Target\\show-hidden-files.ps1"
-      - "Target\\Install-Sysinternals.ps1"
-      - "Target\\Install-Sysmon.ps1"
       - "Target\\Set-Hostname.ps1"
       - "autologon.ps1"
+
+# Best-effort: Sysinternals + Sysmon are telemetry/analysis, not part of the
+# exploit chain. live.sysinternals.com serves the latest, which can be newer
+# than Win7 supports, so a failure here must not abort the build before the
+# domain join.
+- name: "Target | Sysinternals + Sysmon (best-effort)"
+  ansible.builtin.include_role:
+    name: common_windows
+    tasks_from: run_ps_scripts
+  vars:
+    ps_ignore_errors: true
+    ps_scripts:
+      - "Target\\Install-Sysinternals.ps1"
+      - "Target\\Install-Sysmon.ps1"
 
 # --- FLARE reversing toolset (OPTIONAL, best-effort) ------------------------
 # The old FLARE myget feed (myget.org/F/flare) now serves none of these
