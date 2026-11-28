@@ -29,7 +29,8 @@
     # Direct single-file downloads (saved straight into tools/).
     _prep_direct: >-
       {{ [ {'src': sp1_file_name, 'url': sp1_url, 'sha256': sp1_sha256},
-           {'src': spice_guest_tools_file, 'url': spice_guest_tools_url, 'sha256': spice_guest_tools_sha256} ]
+           {'src': spice_guest_tools_file, 'url': spice_guest_tools_url, 'sha256': spice_guest_tools_sha256},
+           {'src': vcredist_file, 'url': vcredist_url, 'sha256': vcredist_sha256} ]
          + (windows_bootstrap_tools | selectattr('zip_member', 'undefined') | list)
          + target_kb_tools }}
     # Assets delivered inside a .zip (download, then extract the one member).

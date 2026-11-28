@@ -73,6 +73,16 @@ target_kb_tools:
     sha256: "589f6ba1097937e99b3cecc113d3535fbf7de4e40623d3145e89e4ebcbe028ac"
     url: "https://download.microsoft.com/download/3/D/F/3DF6B0B1-D849-4272-AA98-3AA8BB456CCC/Windows6.1-KB3035131-x64.msu"
 
+# Visual C++ 2015-2022 x64 redistributable for the target (Sysmon and other tools
+# need the vcruntime140/UCRT runtime). Replaces the choco vcredist2015 package:
+# vendored in tools/ (staged to the target at configure time) and/or downloaded,
+# then installed quietly by Install-vcredist2015.ps1. The SHA-256 is the one
+# embedded in the Microsoft download URL path. NOTE: if a very recent build
+# refuses on Win7 (OS unsupported), pin an older 14.3x build here.
+vcredist_file: "VC_redist.x64.exe"
+vcredist_url: "https://download.visualstudio.microsoft.com/download/pr/6f02464a-5e9b-486d-a506-c99a17db9a83/8995548DFFFCDE7C49987029C764355612BA6850EE09A7B6F0FDDC85BDC5C280/VC_redist.x64.exe"
+vcredist_sha256: "8995548dfffcde7c49987029c764355612ba6850ee09a7b6f0fddc85bdc5c280"
+
 # QEMU guest agent that actually runs on 2008 R2 / Win7 (the newest virtio-win
 # build does not). SPICE guest tools 0.141 bundles a compatible qemu-ga; it is
 # installed silently on the old guests as the agent, from their tools CD. The

@@ -26,6 +26,9 @@ tools/Windows6.1-KB3035131-x64.msu
 
 # SPICE guest tools (qemu-ga compatible with 2008 R2 / Win7) - vendored locally.
 tools/spice-guest-tools-0.141.exe
+
+# VC++ 2015-2022 x64 redistributable for the target (vendored/fetched locally).
+tools/VC_redist.x64.exe
 # WMF ships as a .zip that prep.yml downloads to a tempdir; ignore any stray copy.
 tools/Win7AndW2K8R2-KB3191566-x64.zip
 

@@ -123,7 +123,23 @@
 # does not support Windows Update over WinRM, and choco's windowsupdate packages
 # fail the same way. See target_kb_tools (group_vars/all.yml) + bootstrap-ps5.cmd.
 
-# --- Essential tooling (from the Chocolatey community feed; must succeed) ----
+# --- Essential tooling -------------------------------------------------------
+# VC++ redist is now a vendored installer (not choco): stage it from the control
+# node's tools/ if present, so Install-vcredist2015.ps1 installs it offline;
+# otherwise that script downloads it. Sysinternals/Sysmon are still choco (they
+# install fine over WinRM — only Windows-Update packages did not).
+- name: "Target | is the VC++ redist vendored on the control node?"
+  ansible.builtin.stat:
+    path: "{{ tools_dir }}/{{ vcredist_file }}"
+  delegate_to: localhost
+  register: _vcredist_local
+
+- name: "Target | stage the VC++ redist onto the guest (offline install)"
+  ansible.windows.win_copy:
+    src: "{{ tools_dir }}/{{ vcredist_file }}"
+    dest: 'C:\Windows\Temp\VC_redist.x64.exe'
+  when: _vcredist_local.stat.exists | default(false)
+
 - name: "Target | vcredist, Sysinternals, Sysmon, hostname, autologon"
   ansible.builtin.include_role:
     name: common_windows
