@@ -1,12 +1,12 @@
 @echo off
 rem ---------------------------------------------------------------------------
 rem PowerShell 5.1 bootstrap - phase 2. Installs .NET 4.5.2 then WMF 5.1 from
-rem C:\Windows\Temp (staged by phase 1 / bootstrap-ps5.cmd), then reboots so the
+rem C:\dsz-bootstrap (staged by phase 1 / bootstrap-ps5.cmd), then reboots so the
 rem box comes up on PS 5.1. Invoked either inline (box already SP1) or via the
 rem RunOnce phase 1 armed after the SP1 reboot. Uses fixed C: paths so it does
 rem not depend on the CD drive letter after a reboot.
 rem ---------------------------------------------------------------------------
-set "T=C:\Windows\Temp"
+set "T=C:\dsz-bootstrap"
 
 echo [bootstrap] Installing .NET Framework 4.5.2 (progress window) ...
 start /wait "" "%T%\NDP452-KB2901907-x86-x64-AllOS-ENU.exe" /passive /norestart

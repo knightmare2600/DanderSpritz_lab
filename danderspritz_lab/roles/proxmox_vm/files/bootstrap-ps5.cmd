@@ -11,11 +11,16 @@ rem   phase 2 (bootstrap-ps5-phase2.cmd, via that RunOnce after the SP1 reboot):
 rem            install .NET 4.5.2 + WMF 5.1, reboot -> PS 5.1.
 rem A box already at SP1 (Server 2008 R2 SP1) skips SP1 and runs phase 2 inline.
 rem
-rem Installers are copied to C:\Windows\Temp so phase 2 needs neither the CD
-rem drive letter nor it staying the same across the reboot. %~dp0 = this CD.
+rem Installers are copied to a persistent local dir (C:\dsz-bootstrap) so phase 2
+rem needs neither the CD drive letter nor it staying the same across the reboot,
+rem and the files survive the SP1 reboot regardless of temp policy. %~dp0 = CD.
 rem ---------------------------------------------------------------------------
 setlocal
-set "T=C:\Windows\Temp"
+rem A dedicated dir (NOT C:\Windows\Temp, which a policy or SP1's own servicing
+rem could clear) so the staged installers + phase-2 script reliably survive the
+rem SP1 reboot for the RunOnce to pick up.
+set "T=C:\dsz-bootstrap"
+if not exist "%T%" mkdir "%T%"
 
 echo [bootstrap] Staging installers to %T% ...
 copy /y "%~dp0NDP452-KB2901907-x86-x64-AllOS-ENU.exe" "%T%\" >nul
