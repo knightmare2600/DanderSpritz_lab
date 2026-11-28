@@ -53,6 +53,7 @@
       - "Install-Git.ps1"
       - "Win10\\Install-jre6u21.ps1"
       - "Win10\\Install-python.ps1"
+      - "Win10\\Install-7zip.ps1"
       - "Win10\\Install-winpy32.ps1"
       - "Win10\\Install-DanderSpritz.ps1"
       - "autologon.ps1"
