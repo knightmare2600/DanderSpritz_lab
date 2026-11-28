@@ -34,8 +34,8 @@
 
                 <!--
                     NOTE: If you are re-configuring this for use of a retail key
-                    and using a retail ISO, you need to adjust the <ProductKey> block
-                    below to look like this:
+                    and using a retail ISO, add a <ProductKey> block (in place of
+                    the no-key note below) like this:
 
                     <ProductKey>
                         <Key>33PXH-7Y6KF-2VJC9-XBBR8-HVTHH</Key>
@@ -61,10 +61,11 @@
                     </InstallTo>
                     <WillShowUI>OnError</WillShowUI>
                     <InstallToAvailablePartition>false</InstallToAvailablePartition>
-                    <!-- No InstallFrom/IMAGE_NAME: the LTSC ISO carries a single
-                         image (Windows 10 Enterprise 2019 LTSC), so Setup installs
-                         it by default. Add an IMAGE/NAME MetaData block here only
-                         if you point this at a multi-edition ISO. -->
+                    <!-- No InstallFrom/IMAGE_NAME: the 1607 LTSB Eval ISO carries
+                         a single image (Windows 10 Enterprise 2016 LTSB
+                         Evaluation), so Setup installs it by default. Add an
+                         IMAGE/NAME MetaData block here only if you point this at a
+                         multi-edition ISO. -->
                 </OSImage>
             </ImageInstall>
         </component>
