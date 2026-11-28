@@ -80,8 +80,11 @@ target_kb_tools:
 # embedded in the Microsoft download URL path. NOTE: if a very recent build
 # refuses on Win7 (OS unsupported), pin an older 14.3x build here.
 vcredist_file: "VC_redist.x64.exe"
-vcredist_url: "https://download.visualstudio.microsoft.com/download/pr/6f02464a-5e9b-486d-a506-c99a17db9a83/8995548DFFFCDE7C49987029C764355612BA6850EE09A7B6F0FDDC85BDC5C280/VC_redist.x64.exe"
-vcredist_sha256: "8995548dfffcde7c49987029c764355612ba6850ee09a7b6f0fddc85bdc5c280"
+# Pinned to 14.38.33135 — the LAST VC++ redist that supports Windows 7. 14.40
+# (VS 2022 17.10) dropped Win7, and the latest exits 1 on the target. URL +
+# SHA-256 from Microsoft's winget manifest (the hash is also in the URL path).
+vcredist_url: "https://download.visualstudio.microsoft.com/download/pr/6ba404bb-6312-403e-83be-04b062914c98/1AD7988C17663CC742B01BEF1A6DF2ED1741173009579AD50A94434E54F56073/VC_redist.x64.exe"
+vcredist_sha256: "1ad7988c17663cc742b01bef1a6df2ed1741173009579ad50a94434e54f56073"
 
 # Sysinternals tools for the target, vendored in tools/ (replaces the choco
 # sysinternals + sysmon packages). live.sysinternals.com always serves the
