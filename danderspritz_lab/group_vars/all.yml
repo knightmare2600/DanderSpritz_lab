@@ -52,6 +52,27 @@ windows_bootstrap_tools: &bootstrap_tools
     url: "https://download.microsoft.com/download/6/f/5/6f5ff66c-6775-42b0-86c4-47d41f2da187/Win7AndW2K8R2-KB3191566-x64.zip"
     zip_member: "Win7AndW2K8R2-KB3191566-x64.msu"
 
+# Post-SP1 servicing KBs for the Win7 TARGET, delivered on its media CD and
+# installed by bootstrap-ps5.cmd AT FIRST LOGON (console) via wusa. They are NOT
+# installed over WinRM: wusa returns "access denied" when a WinRM session is its
+# ancestor (Microsoft does not support Windows Update over WinRM), and choco's
+# windowsupdate packages hit the exact same wall. KB2999226 (Universal CRT) is
+# the one vcredist2015 depends on. These are the Windows6.1 (Win7 / 2008 R2) x64
+# variants; the URLs and SHA-256s are the ones the choco packages themselves used.
+target_kb_tools:
+  - src: "Windows6.1-KB2999226-x64.msu"
+    dest: 'C:\Windows\Temp\Windows6.1-KB2999226-x64.msu'
+    sha256: "43234d2986ca9b0de75d5183977964d161a8395c3396279ddfc9b20698e5bc34"
+    url: "https://download.microsoft.com/download/1/1/5/11565A9A-EA09-4F0A-A57E-520D5D138140/Windows6.1-KB2999226-x64.msu"
+  - src: "Windows6.1-KB3033929-x64.msu"
+    dest: 'C:\Windows\Temp\Windows6.1-KB3033929-x64.msu'
+    sha256: "5318587007edb6c8b29310ff18da479a162b486b9101a7de735f94a70dbc3b31"
+    url: "https://download.microsoft.com/download/C/8/7/C87AE67E-A228-48FB-8F02-B2A9A1238099/Windows6.1-KB3033929-x64.msu"
+  - src: "Windows6.1-KB3035131-x64.msu"
+    dest: 'C:\Windows\Temp\Windows6.1-KB3035131-x64.msu'
+    sha256: "589f6ba1097937e99b3cecc113d3535fbf7de4e40623d3145e89e4ebcbe028ac"
+    url: "https://download.microsoft.com/download/3/D/F/3DF6B0B1-D849-4272-AA98-3AA8BB456CCC/Windows6.1-KB3035131-x64.msu"
+
 # QEMU guest agent that actually runs on 2008 R2 / Win7 (the newest virtio-win
 # build does not). SPICE guest tools 0.141 bundles a compatible qemu-ga; it is
 # installed silently on the old guests as the agent, from their tools CD. The
@@ -235,7 +256,10 @@ lab_vms:
     mac: "02:00:00:40:00:03"
     computer_name: "target"
     tools_iso: true          # attach a tools CD (carries the small PS 5.1 bootstrap)
-    vendored_tools: *bootstrap_tools  # .NET 4.5.2 + WMF 5.1, installed at first logon
+    # .NET 4.5.2 + WMF 5.1 (bootstrap) PLUS the post-SP1 KBs — all installed at
+    # first logon by bootstrap-ps5.cmd. (The KBs can't go over WinRM; see
+    # target_kb_tools.) Jinja-concatenated so the bootstrap list stays single-source.
+    vendored_tools: "{{ windows_bootstrap_tools + target_kb_tools }}"
     bootstrap_ps5: true      # also put bootstrap-ps5.cmd on the CD (runs the installs)
     spice_guest_tools: true  # put the SPICE guest tools (compatible qemu-ga) on the CD
     # SP1 (vendored in tools/) is baked onto the target CD and installed as the

@@ -58,6 +58,18 @@ Downloaded at build time and baked onto the tools CD (not in the repo — ~200 M
 |----------|-----------|--------|----------|
 | `windows6.1-KB976932-X64.exe` | Windows 7 **SP1** (~903 MB / 947,070,088 bytes; saved on the guest as `KB976932-X64.exe`; SHA-256 `f4d1d418…aa64c8`) | A dedicated **Internet Archive item** (`sp1_url`) whose archive-computed MD5+size match the published installer — **Microsoft removed the original** (do not use a Wayback `id_` capture; those truncate large files) | **Installed at configure time by the target role** (`win_get_url` from `sp1_url`, SHA-256-verified), which defaults to the archive (no web server). `prep.yml` also vendors it in `tools/`. NOT on the CD by default — SP1 would make a ~1 GB tools ISO needing ~2 GB in `proxmox_vm_build_dir` (default `/tmp`), which overflows; set `fetch_sp1: true` + a roomy `proxmox_vm_build_dir` to bake it on. `Install-SP1.ps1` only runs the staged, verified file. |
 
+### Post-SP1 servicing KBs (Win7 target) — on the media CD, installed by the bootstrap
+
+`KB2999226` (Universal CRT — a `vcredist2015` prerequisite), `KB3033929` (SHA-2
+code signing) and `KB3035131`, as the **Windows6.1 x64** `.msu` files, are
+vendored (via `prep.yml`, from `target_kb_tools` in `group_vars/all.yml`) and
+baked onto the target's media CD. `bootstrap-ps5.cmd` installs them with `wusa`
+at **first logon** (steps 4–6, after SP1/.NET/WMF). They are **not** installed
+over WinRM: `wusa` returns "access denied" (exit 5) when a WinRM session is its
+ancestor — Microsoft does not support Windows Update over WinRM, and choco's
+`windowsupdate` packages (which call `wusa` internally) fail the same way. The
+DC's CD carries none of these, so the bootstrap skips them there.
+
 ## PowerShell 5.1 bootstrap — cold 2008 R2 (DC) and Win7 (target)
 
 These boxes ship **PowerShell 2.0**; modern `ansible.windows` modules require
