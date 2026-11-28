@@ -1,6 +1,12 @@
 ---
-# Create one Proxmox VM from a pre-staged Windows ISO + a generated answer-file
-# ISO, with virtio drivers injected so Setup can see the disk.
+# Create one Proxmox VM from a pre-staged Windows ISO + a generated per-VM
+# "media" ISO, with virtio drivers injected so Setup can see the disk.
+#
+# The media ISO carries BOTH the answer file (Autounattend.xml at its root, which
+# Windows Setup auto-scans removable media for) AND, when tools_iso is set, the
+# vendored installers + the PS 5.1 bootstrap. Folding them into one disc (it used
+# to be a separate <vm>-unattend.iso plus a <vm>-tools.iso) drops a CD and frees
+# an IDE slot.
 #
 # Invoked per-VM from build.yml with loop_var `vm`. Runs on the control node;
 # all Proxmox calls go over the API.
@@ -26,7 +32,7 @@
 - name: "{{ vm.name }} | build and register the VM"
   when: (vm_existing.proxmox_vms | default([]) | length) == 0
   block:
-    # --- Build the answer-file ISO on the control node --------------------
+    # --- Stage the media ISO contents on the control node -----------------
     # Wipe any stale per-VM build dir first: a previous (failed) run can leave
     # large staged files behind (e.g. an SP1 copy), which would otherwise be
     # baked into this run's ISO and refill the disk.
@@ -35,72 +41,41 @@
         path: "{{ proxmox_vm_build_dir }}/{{ vm.name }}"
         state: absent
 
-    - name: "{{ vm.name }} | local work dir"
+    - name: "{{ vm.name }} | media ISO staging dir"
       ansible.builtin.file:
-        path: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/iso_root"
+        path: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/media_root"
         state: directory
         mode: "0755"
 
-    - name: "{{ vm.name }} | render Autounattend.xml (virtio drivers injected)"
+    - name: "{{ vm.name }} | render Autounattend.xml into the media root (virtio drivers injected)"
       ansible.builtin.template:
         src: "{{ vm.os_short }}-Autounattend.xml.j2"
-        dest: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/iso_root/Autounattend.xml"
+        dest: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/media_root/Autounattend.xml"
         mode: "0644"
 
-    - name: "{{ vm.name }} | build the answer-file ISO (label must be unattended media)"
-      ansible.builtin.command:
-        cmd: >-
-          genisoimage -quiet -J -r -V UNATTENDED
-          -o {{ proxmox_vm_build_dir }}/{{ vm.name }}-unattend.iso
-          {{ proxmox_vm_build_dir }}/{{ vm.name }}/iso_root
-      changed_when: true
-
-    # --- Upload it into Proxmox ISO storage via the API ------------------
-    # curl (not uri): the uri module's file lookup reads as text and corrupts a
-    # binary ISO. -F '...=@file' sends it correctly. argv form avoids shell
-    # quoting and lets the auth args (_pve_curl_auth: token header, or cookie +
-    # CSRF in password mode) be spliced in cleanly.
-    - name: "{{ vm.name }} | upload answer-file ISO to {{ proxmox_iso_storage }}"
-      ansible.builtin.command:
-        argv: >-
-          {{ ['curl', '--fail', '--silent', '--show-error']
-             + (['--insecure'] if not proxmox_validate_certs else [])
-             + _pve_curl_auth
-             + ['--form-string', 'content=iso',
-                '-F', 'filename=@' ~ proxmox_vm_build_dir ~ '/' ~ vm.name ~ '-unattend.iso;type=application/octet-stream',
-                'https://' ~ proxmox_api_host ~ ':8006/api2/json/nodes/' ~ proxmox_node ~ '/storage/' ~ proxmox_iso_storage ~ '/upload'] }}
-      no_log: true          # keep the API secret out of logs
-      changed_when: true
-
-    # --- Optional tools CD: vendored installers from ../tools -------------
-    - name: "{{ vm.name }} | build + upload the tools CD"
+    # --- Optional: vendored installers + bootstrap from ../tools ----------
+    - name: "{{ vm.name }} | stage the tools onto the media ISO"
       when: vm.tools_iso | default(false)
       block:
-        - name: "{{ vm.name }} | tools ISO staging dir"
-          ansible.builtin.file:
-            path: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/tools_root"
-            state: directory
-            mode: "0755"
-
         # Copy only the mapped files (so a stray wrong-arch file in tools/ is
         # never included).
-        - name: "{{ vm.name }} | stage mapped installers into the tools ISO root"
+        - name: "{{ vm.name }} | stage mapped installers into the media root"
           ansible.builtin.copy:
             src: "{{ tools_dir }}/{{ item.src }}"
-            dest: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/tools_root/{{ item.src }}"
+            dest: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/media_root/{{ item.src }}"
             remote_src: true
             mode: "0644"
           loop: "{{ vm.vendored_tools | default([]) }}"
           loop_control:
             label: "{{ item.src }}"
 
-        # The PS 5.1 bootstrap batch (runs the .NET + WMF installs from the CD at
-        # first logon). Kept as a CD batch file rather than inline answer-file
+        # The PS 5.1 bootstrap batch (runs the SP1/.NET/WMF installs from the CD
+        # at first logon). Kept as a CD batch file rather than inline answer-file
         # PowerShell, which proved unreliable in FirstLogonCommands.
-        - name: "{{ vm.name }} | add the PS 5.1 bootstrap script to the tools ISO root"
+        - name: "{{ vm.name }} | add the PS 5.1 bootstrap script to the media root"
           ansible.builtin.copy:
             src: "{{ role_path }}/files/bootstrap-ps5.cmd"
-            dest: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/tools_root/bootstrap-ps5.cmd"
+            dest: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/media_root/bootstrap-ps5.cmd"
             remote_src: true
             mode: "0644"
           when: vm.bootstrap_ps5 | default(false)
@@ -113,10 +88,10 @@
           register: _spice_stat
           when: vm.spice_guest_tools | default(false)
 
-        - name: "{{ vm.name }} | add the SPICE guest tools to the tools ISO root"
+        - name: "{{ vm.name }} | add the SPICE guest tools to the media root"
           ansible.builtin.copy:
             src: "{{ tools_dir }}/{{ spice_guest_tools_file }}"
-            dest: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/tools_root/{{ spice_guest_tools_file }}"
+            dest: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/media_root/{{ spice_guest_tools_file }}"
             remote_src: true
             mode: "0644"
           when:
@@ -141,17 +116,17 @@
             mode: "0644"
           when: vm.fetch_eqgrp | default(false)
 
-        - name: "{{ vm.name }} | add the toolset zip to the tools ISO root"
+        - name: "{{ vm.name }} | add the toolset zip to the media root"
           ansible.builtin.copy:
             src: "{{ eqgrp_cache_dir }}/{{ eqgrp_zip_name }}"
-            dest: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/tools_root/{{ eqgrp_zip_name }}"
+            dest: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/media_root/{{ eqgrp_zip_name }}"
             remote_src: true
             mode: "0644"
           when: vm.fetch_eqgrp | default(false)
 
         # Win7 SP1: prefer a copy vendored in tools/ (Microsoft removed the
         # original download); otherwise fetch it from the Internet Archive,
-        # checksum-verified. Either way it is baked onto this VM's tools CD.
+        # checksum-verified. Either way it is baked onto this VM's media CD.
         - name: "{{ vm.name }} | is Win7 SP1 vendored in tools/?"
           ansible.builtin.stat:
             path: "{{ tools_dir }}/{{ sp1_file_name }}"
@@ -170,115 +145,121 @@
             - vm.fetch_sp1 | default(false)
             - not (_sp1_vendored.stat.exists | default(false))
 
-        - name: "{{ vm.name }} | add Win7 SP1 to the tools ISO root"
+        - name: "{{ vm.name }} | add Win7 SP1 to the media root"
           ansible.builtin.copy:
             src: "{{ (tools_dir ~ '/' ~ sp1_file_name) if (_sp1_vendored.stat.exists | default(false)) else (sp1_cache_dir ~ '/' ~ sp1_file_name) }}"
-            dest: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/tools_root/{{ sp1_file_name }}"
+            dest: "{{ proxmox_vm_build_dir }}/{{ vm.name }}/media_root/{{ sp1_file_name }}"
             remote_src: true
             mode: "0644"
           when: vm.fetch_sp1 | default(false)
 
-        # Is the tools ISO already in the node's ISO storage? A large tools ISO
-        # (the target's carries SP1, ~1 GB) can be too big for the PVE API's
-        # in-memory upload, so it may have been placed on the node by hand (scp
-        # tools/.build/<vm>-tools.iso to the ISO dir). If it is already there,
-        # skip building + uploading it and just use it.
-        - name: "{{ vm.name }} | is the tools ISO already in {{ proxmox_iso_storage }}?"
-          ansible.builtin.uri:
-            url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/storage/{{ proxmox_iso_storage }}/content?content=iso"
-            method: GET
-            headers: "{{ _pve_get_headers }}"
-            validate_certs: "{{ proxmox_validate_certs }}"
-          register: _tools_iso_list
-          no_log: true
+    # --- Build + upload the media ISO (skip if already on the node) -------
+    # Skip-if-present: a large media ISO (the target's carries SP1, ~1 GB) can be
+    # too big for the PVE API's in-memory upload, so it may have been placed on
+    # the node by hand (scp tools/.build/<vm>-media.iso into the ISO dir). If it
+    # is already there, reuse it.
+    #
+    # NOTE: the answer file now rides on this ISO, so editing an answer file (or
+    # the staged tools) makes an on-node copy STALE. Delete it on the node to
+    # force a fresh build + upload, e.g.
+    #   pvesm free {{ proxmox_iso_storage }}:iso/{{ vm.name }}-media.iso
+    # (or remove it in the PVE web UI), then re-run.
+    - name: "{{ vm.name }} | is the media ISO already in {{ proxmox_iso_storage }}?"
+      ansible.builtin.uri:
+        url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/storage/{{ proxmox_iso_storage }}/content?content=iso"
+        method: GET
+        headers: "{{ _pve_get_headers }}"
+        validate_certs: "{{ proxmox_validate_certs }}"
+      register: _media_iso_list
+      no_log: true
 
-        - name: "{{ vm.name }} | record whether the tools ISO is already present"
-          ansible.builtin.set_fact:
-            _tools_iso_present: "{{ (vm.name ~ '-tools.iso') in (_tools_iso_list.json.data | map(attribute='volid') | map('regex_replace', '^.*/', '') | list) }}"
+    - name: "{{ vm.name }} | record whether the media ISO is already present"
+      ansible.builtin.set_fact:
+        _media_iso_present: "{{ (vm.name ~ '-media.iso') in (_media_iso_list.json.data | map(attribute='volid') | map('regex_replace', '^.*/', '') | list) }}"
 
-        - name: "{{ vm.name }} | build the tools ISO"
-          ansible.builtin.command:
-            cmd: >-
-              genisoimage -quiet -J -r -V TOOLS
-              -o {{ proxmox_vm_build_dir }}/{{ vm.name }}-tools.iso
-              {{ proxmox_vm_build_dir }}/{{ vm.name }}/tools_root
-          changed_when: true
-          when: not (_tools_iso_present | bool)
+    - name: "{{ vm.name }} | build the media ISO"
+      ansible.builtin.command:
+        cmd: >-
+          genisoimage -quiet -J -r -V UNATTENDED
+          -o {{ proxmox_vm_build_dir }}/{{ vm.name }}-media.iso
+          {{ proxmox_vm_build_dir }}/{{ vm.name }}/media_root
+      changed_when: true
+      when: not (_media_iso_present | bool)
 
-        - name: "{{ vm.name }} | upload tools ISO to {{ proxmox_iso_storage }}"
-          ansible.builtin.command:
-            argv: >-
-              {{ ['curl', '--fail', '--silent', '--show-error']
-                 + (['--insecure'] if not proxmox_validate_certs else [])
-                 + _pve_curl_auth
-                 + ['--form-string', 'content=iso',
-                    '-F', 'filename=@' ~ proxmox_vm_build_dir ~ '/' ~ vm.name ~ '-tools.iso;type=application/octet-stream',
-                    'https://' ~ proxmox_api_host ~ ':8006/api2/json/nodes/' ~ proxmox_node ~ '/storage/' ~ proxmox_iso_storage ~ '/upload'] }}
-          register: _tools_upload
-          no_log: true
-          changed_when: true
-          when: not (_tools_iso_present | bool)
+    # curl (not uri): the uri module's file lookup reads as text and corrupts a
+    # binary ISO. -F '...=@file' sends it correctly. argv form avoids shell
+    # quoting and lets the auth args (_pve_curl_auth: token header, or cookie +
+    # CSRF in password mode) be spliced in cleanly.
+    - name: "{{ vm.name }} | upload media ISO to {{ proxmox_iso_storage }}"
+      ansible.builtin.command:
+        argv: >-
+          {{ ['curl', '--fail', '--silent', '--show-error']
+             + (['--insecure'] if not proxmox_validate_certs else [])
+             + _pve_curl_auth
+             + ['--form-string', 'content=iso',
+                '-F', 'filename=@' ~ proxmox_vm_build_dir ~ '/' ~ vm.name ~ '-media.iso;type=application/octet-stream',
+                'https://' ~ proxmox_api_host ~ ':8006/api2/json/nodes/' ~ proxmox_node ~ '/storage/' ~ proxmox_iso_storage ~ '/upload'] }}
+      register: _media_upload
+      no_log: true          # keep the API secret out of logs
+      changed_when: true
+      when: not (_media_iso_present | bool)
 
-        # The upload endpoint returns a task id (UPID) and copies the (large)
-        # file into storage asynchronously. Wait for THAT task to finish — a
-        # file-listing check passes too early for a 240MB ISO.
-        - name: "{{ vm.name }} | wait for the tools ISO upload task to finish"
-          ansible.builtin.uri:
-            url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/tasks/{{ (_tools_upload.stdout | from_json).data }}/status"
-            method: GET
-            headers: "{{ _pve_get_headers }}"
-            validate_certs: "{{ proxmox_validate_certs }}"
-          register: _tools_task
-          until: _tools_task.json.data.status == 'stopped'
-          retries: 60
-          delay: 5
-          no_log: true
-          when: not (_tools_iso_present | bool)
+    # The upload endpoint returns a task id (UPID) and copies the (large) file
+    # into storage asynchronously. Wait for THAT task to finish — a file-listing
+    # check passes too early for a big ISO.
+    - name: "{{ vm.name }} | wait for the media ISO upload task to finish"
+      ansible.builtin.uri:
+        url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/tasks/{{ (_media_upload.stdout | from_json).data }}/status"
+        method: GET
+        headers: "{{ _pve_get_headers }}"
+        validate_certs: "{{ proxmox_validate_certs }}"
+      register: _media_task
+      until: _media_task.json.data.status == 'stopped'
+      retries: 60
+      delay: 5
+      no_log: true
+      when: not (_media_iso_present | bool)
 
-        - name: "{{ vm.name }} | the tools ISO upload task must have succeeded"
-          ansible.builtin.assert:
-            that:
-              - _tools_task.json.data.exitstatus | default('') == 'OK'
-            fail_msg: >-
-              The tools ISO upload task did not succeed
-              (exitstatus={{ _tools_task.json.data.exitstatus | default('unknown') }}).
-              A large upload through the PVE API can be unreliable; for the ~1 GB
-              target tools ISO, scp tools/.build/{{ vm.name }}-tools.iso to the
-              node's ISO dir (e.g. /var/lib/vz/template/iso/) and re-run — the
-              build then skips the upload.
-            quiet: true
-          when: not (_tools_iso_present | bool)
+    - name: "{{ vm.name }} | the media ISO upload task must have succeeded"
+      ansible.builtin.assert:
+        that:
+          - _media_task.json.data.exitstatus | default('') == 'OK'
+        fail_msg: >-
+          The media ISO upload task did not succeed
+          (exitstatus={{ _media_task.json.data.exitstatus | default('unknown') }}).
+          A large upload through the PVE API can be unreliable; for the ~1 GB
+          target media ISO, scp tools/.build/{{ vm.name }}-media.iso to the
+          node's ISO dir (e.g. /var/lib/vz/template/iso/) and re-run — the build
+          then skips the upload.
+        quiet: true
+      when: not (_media_iso_present | bool)
 
     # The upload API returns as soon as curl's request is accepted, but a large
-    # volume (the tools ISO) can take a moment to register in storage. Wait for
-    # the uploaded ISOs to actually appear before referencing them in the VM.
-    - name: "{{ vm.name }} | wait for the uploaded ISOs to register in storage"
+    # volume can take a moment to register in storage. Wait for the uploaded ISO
+    # to actually appear before referencing it in the VM.
+    - name: "{{ vm.name }} | wait for the uploaded media ISO to register in storage"
       ansible.builtin.uri:
         url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/storage/{{ proxmox_iso_storage }}/content?content=iso"
         method: GET
         headers: "{{ _pve_get_headers }}"
         validate_certs: "{{ proxmox_validate_certs }}"
       register: _iso_registered
-      vars:
-        _expected_uploaded: "{{ [vm.name ~ '-unattend.iso'] + ([vm.name ~ '-tools.iso'] if (vm.tools_iso | default(false)) else []) }}"
       until: >-
-        (_expected_uploaded | difference(_iso_registered.json.data
-          | map(attribute='volid') | map('regex_replace', '^.*/', '') | list)) | length == 0
+        (vm.name ~ '-media.iso') in (_iso_registered.json.data
+          | map(attribute='volid') | map('regex_replace', '^.*/', '') | list)
       retries: 40
       delay: 5
       no_log: true
 
-    # --- Assemble the CD drive list (tools CD on ide3 when present) --------
+    # --- Assemble the CD drive list ---------------------------------------
+    # ide2 = install media (bootable fallback once the disk is empty), ide0 = the
+    # per-VM media ISO (answer file + tools; Setup auto-scans removable media for
+    # Autounattend.xml). virtio-win is on sata0 (see below).
     - name: "{{ vm.name }} | assemble IDE cdrom drives"
       ansible.builtin.set_fact:
-        _ide_drives: >-
-          {{ {
-               'ide2': proxmox_iso_storage ~ ':iso/' ~ vm.iso ~ ',media=cdrom',
-               'ide0': proxmox_iso_storage ~ ':iso/' ~ vm.name ~ '-unattend.iso,media=cdrom'
-             } | combine(
-               {'ide3': proxmox_iso_storage ~ ':iso/' ~ vm.name ~ '-tools.iso,media=cdrom'}
-               if (vm.tools_iso | default(false)) else {}
-             ) }}
+        _ide_drives:
+          ide2: "{{ proxmox_iso_storage }}:iso/{{ vm.iso }},media=cdrom"
+          ide0: "{{ proxmox_iso_storage }}:iso/{{ vm.name }}-media.iso,media=cdrom"
 
     # --- Create the VM ----------------------------------------------------
     - name: "{{ vm.name }} | create VM (virtio-scsi disk, virtio net, CDs)"
@@ -300,8 +281,8 @@
         scsihw: virtio-scsi-single
         scsi:
           scsi0: "{{ proxmox_disk_storage }}:{{ vm.disk_gb }},cache=writeback"
-        # ide2 = install media (bootable fallback once disk is empty), ide0 =
-        # answer file (Setup auto-scans removable media), ide3 = tools CD if any.
+        # ide2 = install media (bootable fallback once disk is empty), ide0 = the
+        # per-VM media ISO (answer file + tools; Setup auto-scans removable media).
         ide: "{{ _ide_drives }}"
         sata:
           # virtio-win drivers, lettered in WinPE (see virtio_winpe_drives).

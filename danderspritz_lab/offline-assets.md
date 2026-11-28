@@ -11,18 +11,26 @@ depending on a URL staying alive.
 > access). Risk levels below are judgement from the source, not confirmed
 > reachability. Treat "HIGH" as "assume it's gone, vendor it".
 
-## How vendored files are delivered — the tools CD
+## How vendored files are delivered — the per-VM media CD
 
 Vendored installers live in the repo's top-level **`tools/`** directory. At build
-time, `roles/proxmox_vm` builds a small ISO from the files mapped in
-`danderspritz_tools` (`group_vars/all.yml`), uploads it to Proxmox storage, and
-attaches it as a CD (ide3) to any VM with `tools_iso: true` (currently the
-DanderSpritz box). During configuration the guest copies them off that CD to
-where each `Install-*.ps1` expects them; the scripts now use the local copy if
+time, `roles/proxmox_vm` builds **one per-VM "media" ISO** that carries both the
+rendered `Autounattend.xml` (at its root, which Windows Setup auto-scans for) and
+the files mapped for that VM, uploads it to Proxmox storage, and attaches it as a
+single CD on **ide0** (any VM with `tools_iso: true` gets the installers folded
+in; all three currently do). This replaced the old split of a separate
+`<vm>-unattend.iso` and `<vm>-tools.iso` — one disc instead of two, freeing an
+IDE slot. During configuration the guest copies the installers off that CD to
+where each `Install-*.ps1` expects them; the scripts use the local copy if
 present and **fall back to downloading** if not — so the lab builds both offline
 and online. This avoids dragging the files over WinRM (slow) and is how larger
-additions (e.g. SP1) would be delivered too. The preflight SHA-256s everything
-in `tools/` against the mapping before a build starts.
+additions (e.g. SP1) are delivered too. The preflight SHA-256s everything in
+`tools/` against the mapping before a build starts.
+
+> Because the answer file now rides on the media ISO (which is skip-if-present),
+> editing an answer file or the staged tools means an on-node copy is **stale**:
+> delete it to force a rebuild, e.g. `pvesm free local:iso/<vm>-media.iso` (or via
+> the PVE web UI), then re-run the build.
 
 > virtio drivers and the qemu guest agent are **not** vendored here — they come
 > from the `virtio-win.iso` attached at build time (drivers in the windowsPE

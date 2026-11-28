@@ -14,7 +14,7 @@ Ansible instead of Vagrant.
 
 | Old | New |
 |-----|-----|
-| Packer unattended install from ISO | `build.yml` → `roles/proxmox_vm` (`community.general.proxmox_kvm` + a generated answer-file ISO) |
+| Packer unattended install from ISO | `build.yml` → `roles/proxmox_vm` (`community.general.proxmox_kvm` + a generated per-VM media ISO: answer file + vendored tools on one disc) |
 | `Autounattend.xml` answer files | **Reused.** Rendered as templates with virtio `DriverPaths`, a proper WinRM 5985 firewall rule, and (static modes) a native `Microsoft-Windows-TCPIP` static IP keyed by MAC (`roles/proxmox_vm/templates/*.j2`, from `../answer_files/`) |
 | Packer provisioners / Vagrant provisioners | `configure.yml` → `roles/{common_windows,domain_controller,target,danderspritz}`, which run the **existing** `../scripts/*.ps1` over WinRM |
 | VirtualBox guest additions (`vm-guest-tools.bat`) | qemu-guest-agent (from the virtio-win ISO) |
@@ -126,9 +126,14 @@ need a tweak for your node — none are hand-waved:
   already fragile in the original project; this port does not fix them. The lab
   net therefore needs *outbound* internet during the build (via the gateway at
   `lab_gateway`), even though it must stay inbound-isolated.
-- **Answer-file ISO upload** uses the Proxmox API multipart upload, which reads
-  the ISO into memory. The answer-file ISO is tiny so this is fine; if you adapt
-  it to push large media, scp into the node's ISO dir instead.
+- **Media ISO upload** uses the Proxmox API multipart upload, which reads the
+  ISO into memory. The DC/DanderSpritz media ISOs (~150–200 MB) upload fine; the
+  **target's ~1 GB** media ISO (it carries SP1) can be too big for the in-memory
+  upload, so `scp tools/.build/target-media.iso` into the node's ISO dir (e.g.
+  `/var/lib/vz/template/iso/`) and re-run — the build skips the upload when the
+  ISO is already present. Because the answer file rides on this ISO (skip-if-
+  present), editing an answer file or the tools means you must delete the on-node
+  copy first (`pvesm free local:iso/<vm>-media.iso`) to force a fresh build.
 
 ## Lab facts
 
