@@ -17,6 +17,13 @@ tools/windows6.1-KB976932-X64.exe
 tools/NDP452-KB2901907-x86-x64-AllOS-ENU.exe
 tools/Win7AndW2K8R2-KB3191566-x64.msu
 
+# Post-SP1 servicing KBs for the Win7 target (vendored/fetched locally onto the
+# target media CD, installed by the bootstrap). ~5-11 MB each; prep.yml fetches
+# them, so never committed.
+tools/Windows6.1-KB2999226-x64.msu
+tools/Windows6.1-KB3033929-x64.msu
+tools/Windows6.1-KB3035131-x64.msu
+
 # SPICE guest tools (qemu-ga compatible with 2008 R2 / Win7) - vendored locally.
 tools/spice-guest-tools-0.141.exe
 # WMF ships as a .zip that prep.yml downloads to a tempdir; ignore any stray copy.
