@@ -288,6 +288,19 @@
                     <Order>25</Order>
                     <RequiresUserInput>true</RequiresUserInput>
                 </SynchronousCommand>
+                <SynchronousCommand wcm:action="add">
+                    <!-- On Win10, winrm quickconfig REFUSES to create the HTTP
+                         listener when the NIC is Public, so 5985 never opens.
+                         Create the listener explicitly - winrm create ignores the
+                         network profile (unlike quickconfig), and the profile=any
+                         firewall rule above lets it through - so WinRM comes up on
+                         first boot regardless of profile. Harmless "already exists"
+                         if quickconfig did make one. -->
+                    <CommandLine>cmd.exe /c winrm create winrm/config/Listener?Address=*+Transport=HTTP @{Port="5985"}</CommandLine>
+                    <Description>WinRM create HTTP listener (profile-independent)</Description>
+                    <Order>26</Order>
+                    <RequiresUserInput>true</RequiresUserInput>
+                </SynchronousCommand>
 <!-- WITHOUT WINDOWS UPDATES -->
 <!-- END WITHOUT WINDOWS UPDATES -->
                 <!-- WITH WINDOWS UPDATES -->
