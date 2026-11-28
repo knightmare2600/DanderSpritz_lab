@@ -146,29 +146,33 @@
     label: "{{ item.item }}"
   when: item.stat.exists
 
-# Must succeed: VC++ runtime, the explorer tweak, hostname, autologon.
-- name: "Target | vcredist, hidden files, hostname, autologon"
+# Must succeed: the explorer tweak, hostname, autologon.
+- name: "Target | hidden files, hostname, autologon"
   ansible.builtin.include_role:
     name: common_windows
     tasks_from: run_ps_scripts
   vars:
     ps_scripts:
-      - "Target\\Install-vcredist2015.ps1"
       - "Target\\show-hidden-files.ps1"
       - "Target\\Set-Hostname.ps1"
       - "autologon.ps1"
 
-# Best-effort: Sysinternals + Sysmon are telemetry/analysis, not part of the
-# exploit chain. live.sysinternals.com serves the latest, which can be newer
-# than Win7 supports, so a failure here must not abort the build before the
-# domain join.
-- name: "Target | Sysinternals + Sysmon (best-effort)"
+# Best-effort: none of these is part of the exploit chain.
+#  - vcredist: its only consumer was the FLARE reversing tools (dead feed, below),
+#    and the current VC++ redist refuses on Win7 anyway; nothing else needs it, so
+#    a failure is fine. To actually install it, pin an older Win7-compatible 14.3x
+#    build in vcredist_url.
+#  - Sysinternals + Sysmon: telemetry/analysis; live.sysinternals.com serves the
+#    latest, which can be newer than Win7 supports.
+# A failure here must not abort the build before the domain join.
+- name: "Target | vcredist + Sysinternals + Sysmon (best-effort)"
   ansible.builtin.include_role:
     name: common_windows
     tasks_from: run_ps_scripts
   vars:
     ps_ignore_errors: true
     ps_scripts:
+      - "Target\\Install-vcredist2015.ps1"
       - "Target\\Install-Sysinternals.ps1"
       - "Target\\Install-Sysmon.ps1"
 
