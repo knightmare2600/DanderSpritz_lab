@@ -165,11 +165,16 @@
     executable: cmd
   changed_when: true
 
+# Chocolatey is only needed where a later role actually calls choco.exe: the
+# target (KBs, vcredist, sysinternals, sysmon) and danderspritz (Install-Git).
+# The DC role calls no choco script, so installing it there is dead weight ->
+# set install_chocolatey: false for the dc (inventory/host_vars/dc.yml).
 - name: "Install Chocolatey"
   ansible.builtin.include_tasks: run_ps_scripts.yml
   vars:
     ps_scripts:
       - "Install-Chocolatey.ps1"
+  when: install_chocolatey | default(true) | bool
 
 # Chocolatey adds C:\ProgramData\chocolatey\bin to the machine PATH, but the
 # running WinRM service captured its environment at boot, so shells it spawns
@@ -179,6 +184,7 @@
 - name: "Reboot so Chocolatey is on PATH for later WinRM sessions"
   ansible.windows.win_reboot:
     reboot_timeout: 900
+  when: install_chocolatey | default(true) | bool
 
 # --- Re-arm the trial licence (buys another 90 days) ------------------------
 - name: "slmgr /rearm (best effort)"

@@ -4,3 +4,7 @@
 # default NTLM transport (group_vars/windows.yml) authenticates domain accounts,
 # so if a post-promotion task is rejected, uncomment the domain-qualified user:
 # ansible_user: "windomain\\vagrant"
+
+# The DC role calls no Chocolatey script, so do not install choco here (it would
+# only add an install + a reboot for nothing). common_windows honours this.
+install_chocolatey: false
