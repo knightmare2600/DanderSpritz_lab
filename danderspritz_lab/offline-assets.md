@@ -95,25 +95,30 @@ vendored in `tools/` and installed **at first logon** from each box's tools CD
   (`KB2454826`, `KB2534366`, `KB2533552`, `KB3035131`, `KB3033929`, `KB2999226`),
   `vcredist2015`, `sysinternals`, `sysmon`. These generally still resolve.
   Risk: LOW–MEDIUM.
-- **FLARE myget feed** (`myget.org/F/flare`, added by
-  `scripts/Target/Set-ChocolateyFLARERepo.ps1`) was the source for the Target's
-  reversing tools: `apimonitor`, `exeinfope`, `hxd`, `peid`, `peview`, `windbg`,
-  `wireshark.flare`, `binaryninja`, `hashcalc`, `idafree70`, `ollydbg2`.
-  **Status: effectively dead for this lab (verified Nov 2025).** The feed's index
-  URL still responds, but an OData `FindPackagesById` query for every one of
-  those IDs returns an *empty* feed — none are served any more. Separately,
-  current FLARE-VM has moved to `myget.org/F/vm-packages` and now **requires
-  Windows ≥ 10 / PowerShell ≥ 5 / Chocolatey ≥ 2**, so repointing the Win7
-  target at the new feed is not a fix (those packages won't install on Win7).
+- **FLARE myget feed** (`myget.org/F/flare`) — **retired.** It served the old
+  RE tools (`apimonitor`, `exeinfope`, `hxd`, `peid`, `peview`, `windbg`,
+  `wireshark.flare`, `binaryninja`, `hashcalc`, `idafree70`, `ollydbg2`) and is
+  now dead (every `FindPackagesById` returns an empty feed). The dozen
+  `Install-FLARE*.ps1` / `Set-ChocolateyFLARERepo.ps1` choco scripts are gone.
 
-  **How the playbook handles it:** these installs are now **optional and
-  non-fatal** (`roles/target`, gated by `target_install_flare`, default `true`).
-  They are split out of the essential tooling, so a dead feed no longer aborts
-  the Target build or the domain join — the tools are simply skipped with a
-  warning. Set `target_install_flare: false` to skip them outright. The lab's
-  exploit chain does not use them. Reinstating them would mean individually
-  sourcing Win7-compatible builds and vendoring them onto the tools CD — a
-  separate project, not a feed URL swap.
+## RE / analysis toolset — direct downloads (not a feed)
+
+The RE tools are now **direct downloads** listed in `flare_tools`
+(`group_vars/all.yml`), fetched at configure time by
+`roles/common_windows/tasks/install_flare_tools.yml` into the user's
+`Desktop\tools` folder — not vendored (Ghidra / Binary Ninja are hundreds of MB)
+and not on the tools CD. All best-effort: not part of the exploit chain, so a
+dead URL or a non-silent installer (timeout-guarded) never aborts a build.
+
+- **On the Win7 target** (`target_install_flare`, default `true`): only the
+  Win7-capable subset — **x64dbg, HxD, ExeInfoPE, HashCalc, API Monitor**.
+- **On the Win10 DanderSpritz box** (`danderspritz_install_flare`, default
+  `true`): **all** of them, including the ones that need newer than Win7 —
+  **Wireshark 4.x** (dropped Win7 at 4.0), **Ghidra 12.2** (needs JDK 21, itself
+  Win10+), **Binary Ninja** (Win10+).
+
+URLs rot; update them in `flare_tools` as needed. Ghidra also needs a JDK 21 on
+the box to actually launch (not installed by the playbook).
 
 ---
 

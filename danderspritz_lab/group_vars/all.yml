@@ -105,6 +105,26 @@ sysinternals_tools:
     sha256: "5d96bbc4e5b726d87c7cf547f5fe98f8f05434ec2130bd60cbf5671fd3a7381b"
     url: "https://live.sysinternals.com/Autologon64.exe"
 
+# RE / analysis toolset (the old dead-feed FLARE choco packages, replaced with
+# direct downloads). Fetched at configure time into C:\Windows\Temp and dropped
+# into the user's Desktop\tools folder; all best-effort (not part of the exploit
+# chain). win7: true  -> also installed on the Win7 target; win7: false -> only
+# on the Win10 DanderSpritz box (needs newer than Win7: Wireshark 4.x, Ghidra's
+# JDK 21, Binary Ninja). kind: zip (extract), installer (run silently,
+# timeout-guarded), zip_installer (extract then run the inner installer).
+flare_tools:
+  # --- run on Win7 (and Win10) ---
+  - { name: "x64dbg",        win7: true,  kind: "zip",       ext: "zip", url: "https://sourceforge.net/projects/x64dbg/files/snapshots/snapshot_2026-05-27_12-11.zip/download" }
+  - { name: "x64dbg-symbols", win7: true, kind: "zip",       ext: "zip", url: "https://sourceforge.net/projects/x64dbg/files/snapshots/symbols-snapshot_2026-05-27_12-11.zip/download" }
+  - { name: "exeinfope",     win7: true,  kind: "zip",       ext: "zip", url: "https://github.com/ExeinfoASL/Exeinfo/releases/download/v1.0.0/exeinfope.zip" }
+  - { name: "hashcalc",      win7: true,  kind: "zip",       ext: "zip", url: "https://github.com/StephenGenusa/HashCalc/releases/download/v0.81/HashCalc_x64.zip" }
+  - { name: "hxd",           win7: true,  kind: "zip_installer", ext: "zip", inner: "HxDSetup.exe", args: "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES", url: "https://web.archive.org/web/20260503130854/https://mh-nexus.de/downloads/HxDSetup.zip" }
+  - { name: "apimonitor",    win7: true,  kind: "installer", ext: "exe", args: "/S", url: "http://www.rohitab.com/download/api-monitor-v2r13-setup-x64.exe" }
+  # --- Win10 (DanderSpritz) only ---
+  - { name: "wireshark",     win7: false, kind: "installer", ext: "exe", args: "/S", url: "https://2.na.dl.wireshark.org/win64/Wireshark-4.6.10-x64.exe" }
+  - { name: "binaryninja",   win7: false, kind: "installer", ext: "exe", args: "/S", url: "https://cdn.binary.ninja/installers/binaryninja_free_win64.exe" }
+  - { name: "ghidra",        win7: false, kind: "zip",       ext: "zip", url: "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip" }
+
 # QEMU guest agent that actually runs on 2008 R2 / Win7 (the newest virtio-win
 # build does not). SPICE guest tools 0.141 bundles a compatible qemu-ga; it is
 # installed silently on the old guests as the agent, from their tools CD. The

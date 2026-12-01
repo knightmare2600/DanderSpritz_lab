@@ -59,6 +59,17 @@
       - "autologon.ps1"
       - "Win10\\virtual-drive.ps1"
 
+# RE / analysis toolset — ALL of flare_tools here (this Win10 box can run the
+# ones the Win7 target cannot: Wireshark 4.x, Ghidra, Binary Ninja). Direct
+# downloads, best-effort; not part of the exploit chain.
+- name: "DSZ | RE tooling (full toolset, best-effort)"
+  ansible.builtin.include_role:
+    name: common_windows
+    tasks_from: install_flare_tools
+  vars:
+    flare_tool_list: "{{ flare_tools }}"
+  when: danderspritz_install_flare | default(true) | bool
+
 - name: "DSZ | final reboot"
   ansible.windows.win_reboot:
     reboot_timeout: 900

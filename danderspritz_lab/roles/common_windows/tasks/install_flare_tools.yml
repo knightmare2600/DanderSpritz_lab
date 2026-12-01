@@ -1,0 +1,67 @@
+---
+# Download + install/extract a list of RE/analysis tools, best-effort. The
+# caller passes `flare_tool_list` (a subset of flare_tools from group_vars):
+#
+#   - include_role: { name: common_windows, tasks_from: install_flare_tools }
+#     vars: { flare_tool_list: "{{ flare_tools | selectattr('win7') | list }}" }
+#
+# These are NOT part of the exploit chain, so every step is non-fatal: a dead
+# URL, an installer that is not actually silent (timeout-guarded + killed), or a
+# tool that will not run on this OS must never abort the build.
+- name: "FLARE | ensure the desktop tools folder exists"
+  ansible.windows.win_shell: |
+    New-Item -ItemType Directory -Force -Path (Join-Path $env:USERPROFILE 'Desktop\tools') | Out-Null
+  changed_when: false
+  failed_when: false
+
+- name: "FLARE | download the tools (best-effort)"
+  ansible.windows.win_get_url:
+    url: "{{ item.url }}"
+    dest: 'C:\Windows\Temp\flare-{{ item.name }}.{{ item.ext }}'
+    force: false
+    timeout: 600
+  loop: "{{ flare_tool_list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  failed_when: false
+
+- name: "FLARE | install / extract the tools (best-effort, timeout-guarded)"
+  ansible.windows.win_shell: |
+    $ErrorActionPreference = 'Continue'
+    $src = 'C:\Windows\Temp\flare-{{ item.name }}.{{ item.ext }}'
+    if (-not (Test-Path $src)) { Write-Host '{{ item.name }}: not downloaded, skipping'; exit 0 }
+    $tools = Join-Path $env:USERPROFILE 'Desktop\tools'
+    $kind  = '{{ item.kind }}'
+    $iargs = '{{ item.args | default("") }}'
+    try {
+      if ($kind -eq 'zip') {
+        $dest = Join-Path $tools '{{ item.name }}'
+        New-Item -ItemType Directory -Force -Path $dest | Out-Null
+        Expand-Archive -LiteralPath $src -DestinationPath $dest -Force
+        Write-Host "{{ item.name }}: extracted to $dest"
+      }
+      elseif ($kind -eq 'installer') {
+        $p = Start-Process -FilePath $src -ArgumentList $iargs -PassThru
+        if (-not $p.WaitForExit(240000)) { try { $p.Kill() } catch {} ; Write-Host "{{ item.name }}: installer did not exit in 240s, killed" }
+        else { Write-Host "{{ item.name }}: installer exit $($p.ExitCode)" }
+      }
+      elseif ($kind -eq 'zip_installer') {
+        $x = Join-Path $env:TEMP 'flare-{{ item.name }}-x'
+        Remove-Item $x -Recurse -Force -ErrorAction SilentlyContinue
+        Expand-Archive -LiteralPath $src -DestinationPath $x -Force
+        $inner = Get-ChildItem -Path $x -Recurse -Filter '{{ item.inner | default("setup.exe") }}' | Select-Object -First 1
+        if ($inner) {
+          $p = Start-Process -FilePath $inner.FullName -ArgumentList $iargs -PassThru
+          if (-not $p.WaitForExit(240000)) { try { $p.Kill() } catch {} ; Write-Host "{{ item.name }}: installer did not exit in 240s, killed" }
+          else { Write-Host "{{ item.name }}: installer exit $($p.ExitCode)" }
+        } else { Write-Host "{{ item.name }}: inner installer not found" }
+      }
+    } catch {
+      Write-Host "{{ item.name }}: failed - $($_.Exception.Message)"
+    }
+    exit 0
+  loop: "{{ flare_tool_list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: true
+  failed_when: false
