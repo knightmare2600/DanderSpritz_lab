@@ -190,26 +190,59 @@
     # binary ISO. -F '...=@file' sends it correctly. argv form avoids shell
     # quoting and lets the auth args (_pve_curl_auth: token header, or cookie +
     # CSRF in password mode) be spliced in cleanly.
+    #
+    # -H 'Expect:' disables curl's 100-continue handshake: curl adds
+    # "Expect: 100-continue" for large -F bodies and waits for the server before
+    # sending, which some pveproxy setups stall/500 on — a browser (the web UI,
+    # which uploads multi-GB fine) never sends it. The response body goes to a
+    # file and the HTTP status to stdout, so the NEXT task can surface the real
+    # server error (the body carries no secret) instead of a bare curl failure.
     - name: "{{ vm.name }} | upload media ISO to {{ proxmox_iso_storage }}"
       ansible.builtin.command:
         argv: >-
-          {{ ['curl', '--fail', '--silent', '--show-error']
+          {{ ['curl', '--silent', '--show-error',
+              '-H', 'Expect:',
+              '-o', proxmox_vm_build_dir ~ '/' ~ vm.name ~ '-upload-response.json',
+              '-w', '%{http_code}']
              + (['--insecure'] if not proxmox_validate_certs else [])
              + _pve_curl_auth
              + ['--form-string', 'content=iso',
                 '-F', 'filename=@' ~ proxmox_vm_build_dir ~ '/' ~ vm.name ~ '-media.iso;type=application/octet-stream',
                 'https://' ~ proxmox_api_host ~ ':8006/api2/json/nodes/' ~ proxmox_node ~ '/storage/' ~ proxmox_iso_storage ~ '/upload'] }}
       register: _media_upload
-      no_log: true          # keep the API secret out of logs
+      no_log: true          # argv carries the API secret
       changed_when: true
+      failed_when: false     # judged by the HTTP status below, so we can show the real error
+      when: not (_media_iso_present | bool)
+
+    - name: "{{ vm.name }} | read the upload response (no secret in it)"
+      ansible.builtin.slurp:
+        src: "{{ proxmox_vm_build_dir }}/{{ vm.name }}-upload-response.json"
+      register: _media_resp
+      failed_when: false
+      when: not (_media_iso_present | bool)
+
+    - name: "{{ vm.name }} | the upload must have been accepted (HTTP 200)"
+      ansible.builtin.assert:
+        that:
+          - (_media_upload.stdout | default('')) == '200'
+        fail_msg: >-
+          Media ISO upload returned HTTP
+          {{ _media_upload.stdout | default('(no status - curl/network error)') }}.
+          Server said: {{ (_media_resp.content | default('') | b64decode) | default('(empty)') }}
+          A large upload through the PVE API can be unreliable; for the ~1 GB
+          target media ISO, scp tools/.build/{{ vm.name }}-media.iso to the node's
+          ISO dir (e.g. /var/lib/vz/template/iso/) and re-run — the build then
+          skips the upload.
+        quiet: true
       when: not (_media_iso_present | bool)
 
     # The upload endpoint returns a task id (UPID) and copies the (large) file
     # into storage asynchronously. Wait for THAT task to finish — a file-listing
-    # check passes too early for a big ISO.
+    # check passes too early for a big ISO. The UPID is in the response body.
     - name: "{{ vm.name }} | wait for the media ISO upload task to finish"
       ansible.builtin.uri:
-        url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/tasks/{{ (_media_upload.stdout | from_json).data }}/status"
+        url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/tasks/{{ (_media_resp.content | b64decode | from_json).data }}/status"
         method: GET
         headers: "{{ _pve_get_headers }}"
         validate_certs: "{{ proxmox_validate_certs }}"
