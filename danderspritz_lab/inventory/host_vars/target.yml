@@ -1,2 +1,7 @@
 ---
 # Windows 7 target. Joined to windomain.local by the `target` role.
+
+# The target is now choco-free: KBs install in the first-logon bootstrap, and
+# vcredist / Sysinternals / Sysmon / the RE tools are vendored or direct
+# downloads. So do not install Chocolatey here (common_windows honours this).
+install_chocolatey: false

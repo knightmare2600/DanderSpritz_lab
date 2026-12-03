@@ -92,3 +92,66 @@
     - "{{ lookup('ansible.builtin.first_found', ['group_vars/vault.yml'], errors='ignore') | default('group_vars/all.yml', true) }}"
   roles:
     - danderspritz
+
+# Keyboard layout + display resolution on every guest. Asked ONCE here (this
+# play spans all windows hosts, so vars_prompt prompts a single time); UK is the
+# default, pass -e keyboard_layout=US for US (or to skip the prompt in automation).
+- name: Locale and display (all guests)
+  hosts: windows
+  gather_facts: false
+  vars_files:
+    - "{{ lookup('ansible.builtin.first_found', ['group_vars/vault.yml'], errors='ignore') | default('group_vars/all.yml', true) }}"
+  vars_prompt:
+    - name: keyboard_layout
+      prompt: "Keyboard layout for the lab VMs - enter UK or US"
+      default: "UK"
+      private: false
+  vars:
+    _kbd:
+      UK: { langid: "0809", klid: "00000809", locale: "en-GB" }
+      US: { langid: "0409", klid: "00000409", locale: "en-US" }
+  tasks:
+    - name: "Locale | validate the keyboard choice"
+      ansible.builtin.assert:
+        that:
+          - keyboard_layout in (_kbd.keys() | list)
+        fail_msg: "keyboard_layout must be UK or US (got '{{ keyboard_layout }}')."
+        quiet: true
+
+    # Regional-settings unattend XML: cross-version (2008 R2 / 7 / 10) way to set
+    # the input language (keyboard) + user locale, copied to the default user and
+    # the system/welcome-screen accounts so it also applies at the autologon.
+    - name: "Locale | stage the regional-settings unattend XML"
+      ansible.windows.win_copy:
+        dest: 'C:\Windows\Temp\locale.xml'
+        content: |
+          <gs:GlobalizationServices xmlns:gs="urn:longhornGlobalizationUnattend">
+            <gs:UserList>
+              <gs:User UserID="Current" CopySettingsToDefaultUserAcct="true" CopySettingsToSystemAcct="true"/>
+            </gs:UserList>
+            <gs:InputPreferences>
+              <gs:InputLanguageID Action="add" ID="{{ _kbd[keyboard_layout].langid }}:{{ _kbd[keyboard_layout].klid }}" Default="true"/>
+          {% set _other = 'US' if keyboard_layout == 'UK' else 'UK' %}
+              <gs:InputLanguageID Action="remove" ID="{{ _kbd[_other].langid }}:{{ _kbd[_other].klid }}"/>
+            </gs:InputPreferences>
+            <gs:UserLocale>
+              <gs:Locale Name="{{ _kbd[keyboard_layout].locale }}" SetAsCurrent="true"/>
+            </gs:UserLocale>
+          </gs:GlobalizationServices>
+
+    - name: "Locale | apply the keyboard + locale ({{ keyboard_layout }})"
+      ansible.windows.win_shell: 'control.exe intl.cpl,,/f:"C:\Windows\Temp\locale.xml"'
+      args:
+        executable: cmd
+      changed_when: true
+
+    - name: "Locale | set the display to 1280x960 (best-effort)"
+      ansible.windows.win_shell: >-
+        powershell.exe -ExecutionPolicy Bypass -NoProfile -File
+        "{{ guest_stage_dir }}\scripts\Set-Resolution.ps1"
+      changed_when: true
+      failed_when: false
+
+    - name: "Locale | reboot so the keyboard/locale applies at the autologon"
+      ansible.windows.win_reboot:
+        reboot_timeout: 900
